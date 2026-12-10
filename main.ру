@@ -1,0 +1,34 @@
+import asyncio
+import logging
+
+from aiogram import Bot, Dispatcher
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import BotCommand
+
+import admin
+import db
+import user
+from config import BOT_TOKEN, DB_PATH
+from middlewares import AccessMiddleware
+
+
+async def main():
+    logging.basicConfig(level=logging.INFO)
+    if not BOT_TOKEN:
+        raise SystemExit("Укажите BOT_TOKEN в файле .env")
+    await db.init(DB_PATH)
+    bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+    dp = Dispatcher(storage=MemoryStorage())
+    dp.message.outer_middleware(AccessMiddleware())
+    dp.callback_query.outer_middleware(AccessMiddleware())
+    dp.include_router(admin.router)
+    dp.include_router(user.router)
+    await bot.set_my_commands([BotCommand(command="start", description="Меню"),
+                               BotCommand(command="admin", description="Админ-панель")])
+    await dp.start_polling(bot)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
